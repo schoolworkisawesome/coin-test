@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>삼성전자 자동매매 시뮬레이션</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--text:#111827;--sub:#6b7280;--line:#e5e7eb;--rise:#d60000;--fall:#0062df;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--text:#f3f4f6;--sub:#9ca3af;--line:#243049;--rise:#ff5a5a;--fall:#5aa2ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+.wrap{max-width:1200px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 14px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}
+a{color:var(--fall);text-decoration:none;font-size:13px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.rule{font-size:13px;line-height:1.7;color:var(--sub)}
+.rule b{color:var(--text)}
+.ctl{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:760px){.ctl{grid-template-columns:repeat(5,1fr)}}
+label{display:block;font-size:11px;color:var(--sub)}
+input,select{width:100%;margin-top:4px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:14px}
+#run{margin-top:12px;width:100%;padding:13px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+#run:disabled{opacity:.6}
+.sum{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:760px){.sum{grid-template-columns:repeat(6,1fr)}}
+.s{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
+.s span{display:block;font-size:11px;color:var(--sub);margin-bottom:5px}
+.s b{font-size:16px;font-variant-numeric:tabular-nums}
+.s small{display:block;margin-top:3px;font-size:11px;color:var(--sub)}
+.up{color:var(--rise)}.dn{color:var(--fall)}
+#info{font-size:12px;color:var(--sub);min-height:32px;line-height:16px;font-variant-numeric:tabular-nums}
+.cb{position:relative}
+.cb svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none}
+#b1{height:340px}#b2{height:150px;margin-top:6px}
+@media(min-width:900px){#b1{height:440px}#b2{height:180px}}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:var(--sub);margin-bottom:6px}
+.lg i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:600}
+.tw{overflow-x:auto}
+.msg{padding:12px;border-radius:12px;font-size:13px;margin-bottom:12px;display:none}
+.err{background:rgba(220,38,38,.12);color:var(--rise)}
+.wrn{background:rgba(245,158,11,.14);color:#b45309}
+.foot{font-size:11px;color:var(--sub);line-height:1.6;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📈 삼성전자 자동매매 시뮬레이션</h1>
+    <a href="/">← 비트코인 현재가</a>
+  </header>
+
+  <div class="card rule">
+    <b>매수</b>: 종가가 <b id="rb">120</b>일 이동평균선을 위에서 아래로 뚫고 내려가는 날 · <b>매도</b>: 보유 중 종가가 <b id="rs">60</b>일 이동평균선을 위에서 아래로 뚫고 내려가는 날<br>
+    매번 가진 돈 전부로 매수하고 전량 매도합니다. 이동평균은 시뮬레이션 시작일 이전 데이터까지 포함해 계산합니다.
+  </div>
+
+  <div class="card">
+    <div class="ctl">
+      <div><label>종목코드<input id="symbol" value="005930" inputmode="numeric"></label></div>
+      <div><label>시작일<input id="start" type="date" value="2026-01-01"></label></div>
+      <div><label>종료일<input id="end" type="date" value="2026-11-30"></label></div>
+      <div><label>초기자금(원)<input id="capital" type="number" value="10000000" step="1000000"></label></div>
+      <div><label>체결 시점
+        <select id="exec"><option value="close">신호일 종가</option><option value="nextopen">다음 거래일 시가</option></select></label></div>
+      <div><label>매수 기준 이평(일)<input id="buyMA" type="number" value="120" min="2"></label></div>
+      <div><label>매도 기준 이평(일)<input id="sellMA" type="number" value="60" min="2"></label></div>
+      <div><label>수수료(%, 매수·매도)<input id="fee" type="number" value="0.015" step="0.001"></label></div>
+      <div><label>거래세(%, 매도) 코스피 2026<input id="tax" type="number" value="0.20" step="0.01"></label></div>
+    </div>
+    <button id="run" type="button">시뮬레이션 실행</button>
+  </div>
+
+  <div class="msg err" id="err"></div>
+  <div class="msg wrn" id="wrn"></div>
+
+  <div id="out" style="display:none">
+    <div class="sum" id="sum"></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="lg" id="lg"></div>
+      <div id="info">&nbsp;</div>
+      <div class="cb" id="b1"><svg id="p1"></svg></div>
+      <div class="cb" id="b2"><svg id="p2"></svg></div>
+    </div>
+
+    <div class="card"><b style="font-size:14px">거래 내역</b>
+      <div class="tw"><table id="tb"></table></div>
+    </div>
+  </div>
+
+  <div class="foot">주가 데이터: 네이버 금융 차트(일봉, 수정주가 아님) · 교육용 모의 시뮬레이션이며 투자 권유가 아닙니다.<br>과거 성과는 미래 수익을 보장하지 않습니다. 슬리피지·배당·호가 단위 제약은 반영하지 않았습니다.</div>
+</div>
+
+<script src="/engine.js"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var won = function(n){ return Math.round(n).toLocaleString("ko-KR"); };
+  var pct = function(x){ return (x >= 0 ? "+" : "") + (x * 100).toFixed(2) + "%"; };
+  var cls = function(x){ return x > 0 ? "up" : x < 0 ? "dn" : ""; };
+  var cache = {}, res = null, opt = null;
+  var C_MB = "#94a3b8", C_MS = "#a855f7", C_EQ = "#2563eb";
+
+  function showErr(m, id){ var e = $(id || "err"); e.style.display = m ? "block" : "none"; e.textContent = m || ""; }
+
+  function getData(sym){
+    if (cache[sym]) return Promise.resolve(cache[sym]);
+    return fetch("/api/stock?symbol=" + sym + "&count=800")
+      .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.message || ("HTTP " + r.status)); return j; }); })
+      .then(function(j){ cache[sym] = j.data; return j.data; });
+  }
+
+  function run(){
+    showErr("", "err"); showErr("", "wrn");
+    var sym = $("symbol").value.trim();
+    if (!/^\d{6}$/.test(sym)) return showErr("종목코드는 6자리 숫자입니다. (삼성전자 005930)");
+    opt = {
+      start: $("start").value, end: $("end").value, capital: +$("capital").value,
+      buyMA: Math.max(2, +$("buyMA").value | 0), sellMA: Math.max(2, +$("sellMA").value | 0),
+      fee: +$("fee").value / 100, tax: +$("tax").value / 100, exec: $("exec").value
+    };
+    if (!opt.start || !opt.end || opt.start > opt.end) return showErr("시작일과 종료일을 확인해 주세요.");
+    if (!(opt.capital > 0)) return showErr("초기자금을 확인해 주세요.");
+    $("run").disabled = true; $("run").textContent = "불러오는 중…";
+    getData(sym).then(function(data){
+      res = Engine.runSim(data, opt);
+      if (res.error) { $("out").style.display = "none"; return showErr(res.error); }
+      var w = res.warn.slice();
+      if (data[0].d > opt.start) w.push("받아온 데이터가 " + data[0].d + "부터 시작해 시뮬레이션 시작일을 포함하지 못할 수 있습니다.");
+      if (data[data.length-1].d < opt.end) w.push("가장 최근 데이터는 " + data[data.length-1].d + "입니다. 이후 구간은 반영되지 않았습니다.");
+      if (w.length) showErr(w.join(" "), "wrn");
+      $("rb").textContent = opt.buyMA; $("rs").textContent = opt.sellMA;
+      render();
+    }).catch(function(e){
+      $("out").style.display = "none";
+      showErr("주가 데이터를 불러오지 못했습니다 (" + e.message + "). 잠시 후 다시 시도해 주세요.");
+    }).finally(function(){ $("run").disabled = false; $("run").textContent = "시뮬레이션 실행"; });
+  }
+
+  function render(){
+    $("out").style.display = "block";
+    var s = res.stats;
+    var cards = [
+      ["최종 평가금액", won(s.final) + "원", "", "초기 " + won(opt.capital) + "원"],
+      ["전략 수익률", pct(s.ret), cls(s.ret), "MDD " + (s.mdd * 100).toFixed(1) + "%"],
+      ["단순 보유 수익률", pct(s.bhRet), cls(s.bhRet), "MDD " + (s.mddBH * 100).toFixed(1) + "%"],
+      ["전략 − 단순보유", pct(s.ret - s.bhRet), cls(s.ret - s.bhRet), "수익률 차이(%p)"],
+      ["완료된 거래", s.n + "회", "", s.winRate == null ? "승률 -" : "승률 " + (s.winRate * 100).toFixed(0) + "% (" + s.wins + "승)"],
+      ["현재 보유", res.open ? won(res.open.qty) + "주" : "없음", "", res.open ? "평가 " + pct(res.open.ret) : "현금 보유"]
+    ];
+    $("sum").innerHTML = cards.map(function(c){
+      return '<div class="s"><span>' + c[0] + '</span><b class="' + c[2] + '">' + c[1] + '</b><small>' + c[3] + '</small></div>';
+    }).join("");
+    $("lg").innerHTML =
+      '<span><i style="background:var(--text)"></i>종가</span>' +
+      '<span><i style="background:' + C_MB + '"></i>' + opt.buyMA + '일선 (매수 기준)</span>' +
+      '<span><i style="background:' + C_MS + '"></i>' + opt.sellMA + '일선 (매도 기준)</span>' +
+      '<span style="color:var(--rise)">▲ 매수</span><span style="color:var(--fall)">▼ 매도</span>' +
+      '<span><i style="background:' + C_EQ + '"></i>전략 평가금액</span><span><i style="background:#9ca3af"></i>단순 보유</span>';
+
+    var rows = res.trades.map(function(t){
+      return "<tr><td>" + t.buyD + "</td><td>" + won(t.buyP) + "</td><td>" + t.sellD + "</td><td>" + won(t.sellP) +
+             "</td><td>" + won(t.qty) + "</td><td class='" + cls(t.pnl) + "'>" + won(t.pnl) + "</td><td class='" + cls(t.ret) + "'>" + pct(t.ret) + "</td></tr>";
+    });
+    if (res.open) rows.push("<tr><td>" + res.open.buyD + "</td><td>" + won(res.open.buyP) + "</td><td colspan='2' style='text-align:center;color:var(--sub)'>보유 중 (미청산)</td><td>" +
+      won(res.open.qty) + "</td><td>-</td><td class='" + cls(res.open.ret) + "'>" + pct(res.open.ret) + "</td></tr>");
+    $("tb").innerHTML = "<tr><th>매수일</th><th>매수가</th><th>매도일</th><th>매도가</th><th>수량</th><th>손익(원)</th><th>수익률</th></tr>" +
+      (rows.join("") || "<tr><td colspan='7' style='text-align:center;color:var(--sub)'>이 기간에는 매매 신호가 없었습니다.</td></tr>");
+    draw(); defaultInfo();
+  }
+
+  /* ---------- 차트 ---------- */
+  var G = null;
+  function draw(){
+    if (!res) return;
+    var cr = css("--rise"), cf = css("--fall"), cl = css("--line"), cs = css("--sub"), tx = css("--text");
+    var n = res.last - res.first + 1, R = 72, i0 = res.first;
+    var s1 = $("p1"), W = s1.clientWidth || 340, H1 = s1.clientHeight || 340, Wp = W - R, cw = Wp / n;
+    var xs = function(k){ return (k + 0.5) * cw; };
+    s1.setAttribute("viewBox", "0 0 " + W + " " + H1);
+
+    var vals = [];
+    for (var k = 0; k < n; k++) { var i = i0 + k; vals.push(res.data[i].c); if (res.mb[i] != null) vals.push(res.mb[i]); if (res.ms[i] != null) vals.push(res.ms[i]); }
+    var hi = Math.max.apply(null, vals), lo = Math.min.apply(null, vals), pd = (hi - lo) * 0.05 || 1; hi += pd; lo -= pd;
+    var top = 10, bot = H1 - 10, ys = function(v){ return top + (hi - v) / (hi - lo) * (bot - top); };
+    var o = "", g, y;
+    for (g = 0; g <= 4; g++) { y = top + (bot - top) * g / 4;
+      o += '<line x1="0" x2="' + Wp + '" y1="' + y + '" y2="' + y + '" stroke="' + cl + '"/><text x="' + (Wp + 6) + '" y="' + (y + 3.5) + '" font-size="10" fill="' + cs + '">' + won(hi - (hi - lo) * g / 4) + '</text>'; }
+    o += line(function(i){ return res.mb[i]; }, C_MB, 1.5) + line(function(i){ return res.ms[i]; }, C_MS, 1.5) + line(function(i){ return res.data[i].c; }, tx, 1.6);
+    res.marks.forEach(function(m){ var x = xs(m.i - i0), yy = ys(m.p);
+      o += m.side === "buy"
+        ? '<path d="M' + x + ' ' + (yy + 3) + 'l-6 11h12z" fill="' + cr + '"/>'
+        : '<path d="M' + x + ' ' + (yy - 3) + 'l-6 -11h12z" fill="' + cf + '"/>'; });
+    o += '<line id="v1" y1="0" y2="' + H1 + '" stroke="' + cs + '" stroke-dasharray="4 3" visibility="hidden"/>';
+    s1.innerHTML = o;
+
+    function line(f, col, w){ var d = "";
+      for (var k = 0; k < n; k++) { var v = f(i0 + k); if (v == null) continue; d += (d ? "L" : "M") + xs(k).toFixed(1) + " " + ys(v).toFixed(1); }
+      return d ? '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + w + '" stroke-linejoin="round"/>' : ""; }
+
+    var s2 = $("p2"), H2 = s2.clientHeight || 150; s2.setAttribute("viewBox", "0 0 " + W + " " + H2);
+    var ev = res.eq.map(function(e){ return e.v; }).concat(res.eq.map(function(e){ return e.bh; }));
+    var h2 = Math.max.apply(null, ev), l2 = Math.min.apply(null, ev), p2 = (h2 - l2) * 0.08 || 1; h2 += p2; l2 -= p2;
+    var y2 = function(v){ return 8 + (h2 - v) / (h2 - l2) * (H2 - 16); }, o2 = "";
+    for (g = 0; g <= 2; g++) { y = 8 + (H2 - 16) * g / 2;
+      o2 += '<line x1="0" x2="' + Wp + '" y1="' + y + '" y2="' + y + '" stroke="' + cl + '"/><text x="' + (Wp + 6) + '" y="' + (y + 3.5) + '" font-size="10" fill="' + cs + '">' + won(h2 - (h2 - l2) * g / 2) + '</text>'; }
+    var yb = y2(opt.capital);
+    o2 += '<line x1="0" x2="' + Wp + '" y1="' + yb + '" y2="' + yb + '" stroke="' + cs + '" stroke-dasharray="2 3"/>';
+    var dB = "", dE = "";
+    res.eq.forEach(function(e, k){ var x = xs(e.i - i0).toFixed(1);
+      dB += (k ? "L" : "M") + x + " " + y2(e.bh).toFixed(1); dE += (k ? "L" : "M") + x + " " + y2(e.v).toFixed(1); });
+    o2 += '<path d="' + dB + '" fill="none" stroke="#9ca3af" stroke-width="1.5"/><path d="' + dE + '" fill="none" stroke="' + C_EQ + '" stroke-width="2"/>' +
+          '<line id="v2" y1="0" y2="' + H2 + '" stroke="' + cs + '" stroke-dasharray="4 3" visibility="hidden"/>';
+    s2.innerHTML = o2;
+    G = { cw: cw, n: n, xs: xs, i0: i0 };
+  }
+  function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  function defaultInfo(){
+    var e = res.eq[res.eq.length - 1];
+    $("info").textContent = "차트를 누르거나 움직이면 날짜별 값이 표시됩니다. · 기간 마지막일 " + e.d + " 평가금액 " + won(e.v) + "원";
+  }
+  function hover(ev){
+    if (!G || !res) return;
+    var r = ev.currentTarget.getBoundingClientRect();
+    var k = Math.max(0, Math.min(G.n - 1, Math.floor((ev.clientX - r.left) / G.cw))), i = G.i0 + k, x = G.xs(k);
+    ["v1","v2"].forEach(function(id){ var l = $(id); l.setAttribute("x1", x); l.setAttribute("x2", x); l.setAttribute("visibility", "visible"); });
+    var d = res.data[i], e = res.eq[k];
+    $("info").textContent = d.d + "  종가 " + won(d.c) + " · " + opt.buyMA + "일선 " + (res.mb[i] == null ? "--" : won(res.mb[i])) +
+      " · " + opt.sellMA + "일선 " + (res.ms[i] == null ? "--" : won(res.ms[i])) + "  |  전략 " + won(e.v) + "원 (" + pct(e.v / opt.capital - 1) + ") · 단순보유 " + won(e.bh) + "원 (" + pct(e.bh / opt.capital - 1) + ")";
+  }
+  function leave(){ ["v1","v2"].forEach(function(id){ var l = $(id); if (l) l.setAttribute("visibility", "hidden"); }); if (res) defaultInfo(); }
+  ["p1","p2"].forEach(function(id){ var s = $(id);
+    ["pointerdown","pointermove"].forEach(function(t){ s.addEventListener(t, hover); });
+    ["pointerleave","pointerup","pointercancel"].forEach(function(t){ s.addEventListener(t, leave); }); });
+
+  $("run").addEventListener("click", run);
+  window.addEventListener("resize", function(){ if (res) { draw(); } });
+  run();
+})();
+</script>
+</body>
+</html>
